@@ -1,7 +1,8 @@
 FROM node:20-bookworm-slim
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 make g++ git \
+  && apt-get install -y --no-install-recommends python3 make g++ git ca-certificates \
+  && update-ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/app
@@ -10,6 +11,7 @@ WORKDIR /opt/app
 RUN git config --global url."https://github.com/".insteadOf git@github.com:
 
 COPY package.json package-lock.json ./
+COPY scripts ./scripts
 RUN npm ci
 
 COPY . .

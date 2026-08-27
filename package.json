@@ -12,6 +12,7 @@
     "start": "strapi start",
     "strapi": "strapi",
     "seed": "node scripts/seed.js",
+    "verify-seed": "node scripts/verify-seed.js",
     "generate-seed-images": "node scripts/generate-seed-images.cjs",
     "postinstall": "node scripts/ensure-media-twins-built.cjs",
     "upgrade": "npx @strapi/upgrade latest",

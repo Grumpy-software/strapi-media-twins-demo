@@ -71,7 +71,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-SQLite and uploads persist on volumes (`.tmp` and `public/uploads`). A commented Postgres example is in `docker-compose.yml`.
+SQLite and uploads persist on volumes (`.tmp` and `public/uploads`). A commented Postgres example is in `docker-compose.yml`. If you switch to Postgres, also install the `pg` driver (`npm i pg`) and set the `DATABASE_*` variables.
 
 ## Dokploy
 
@@ -112,6 +112,7 @@ Enabled in `config/plugins.ts`. When the package is published to npm you can swi
 | --- | --- |
 | `npm run develop` | Local Strapi with admin rebuild / watch |
 | `npm run seed` | Create admin (if missing), upload seed photos, create entries |
+| `npm run verify-seed` | Boot Strapi and confirm Media Twins sees twins, similar photos, and orphans |
 | `npm run generate-seed-images` | Rewrite PNGs under `seed/images/` |
 | `npm run build` | Production admin + server build |
 | `npm start` | Production server (what Docker/Dokploy run) |

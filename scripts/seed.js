@@ -10,14 +10,14 @@
  */
 
 const { compileStrapi, createStrapi } = require('@strapi/core');
-const { ensureAdmin, seedPlayground } = require('./playground-seed.cjs');
+const { seedPlayground } = require('./playground-seed.cjs');
 
 async function main() {
   const appContext = await compileStrapi();
   const strapi = await createStrapi(appContext).load();
 
   try {
-    await ensureAdmin(strapi);
+    // Admin is created in bootstrap (src/index.ts) when the app loads.
     await seedPlayground(strapi);
   } finally {
     await strapi.destroy();

@@ -646,92 +646,6 @@ export interface PluginI18NLocale extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface PluginMediaTwinsFileFingerprint
-  extends Struct.CollectionTypeSchema {
-  collectionName: 'media_twins_fingerprints';
-  info: {
-    displayName: 'Media Twins Fingerprint';
-    pluralName: 'file-fingerprints';
-    singularName: 'file-fingerprint';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  pluginOptions: {
-    'content-manager': {
-      visible: false;
-    };
-    'content-type-builder': {
-      visible: false;
-    };
-  };
-  attributes: {
-    byteSize: Schema.Attribute.BigInteger;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    dhash: Schema.Attribute.String;
-    fileId: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.Unique;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'plugin::media-twins.file-fingerprint'
-    > &
-      Schema.Attribute.Private;
-    phash: Schema.Attribute.String;
-    publishedAt: Schema.Attribute.DateTime;
-    sha256: Schema.Attribute.String & Schema.Attribute.Required;
-    sourceUpdatedAt: Schema.Attribute.DateTime;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
-export interface PluginMediaTwinsIgnoreEntry
-  extends Struct.CollectionTypeSchema {
-  collectionName: 'media_twins_ignores';
-  info: {
-    displayName: 'Media Twins Ignore';
-    pluralName: 'ignore-entries';
-    singularName: 'ignore-entry';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  pluginOptions: {
-    'content-manager': {
-      visible: false;
-    };
-    'content-type-builder': {
-      visible: false;
-    };
-  };
-  attributes: {
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    fileId: Schema.Attribute.Integer;
-    folderId: Schema.Attribute.Integer;
-    folderPath: Schema.Attribute.String;
-    kind: Schema.Attribute.Enumeration<['file', 'folder']> &
-      Schema.Attribute.Required;
-    label: Schema.Attribute.String;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'plugin::media-twins.ignore-entry'
-    > &
-      Schema.Attribute.Private;
-    publishedAt: Schema.Attribute.DateTime;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
 export interface PluginReviewWorkflowsWorkflow
   extends Struct.CollectionTypeSchema {
   collectionName: 'strapi_workflows';
@@ -1109,8 +1023,6 @@ declare module '@strapi/strapi' {
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;
       'plugin::i18n.locale': PluginI18NLocale;
-      'plugin::media-twins.file-fingerprint': PluginMediaTwinsFileFingerprint;
-      'plugin::media-twins.ignore-entry': PluginMediaTwinsIgnoreEntry;
       'plugin::review-workflows.workflow': PluginReviewWorkflowsWorkflow;
       'plugin::review-workflows.workflow-stage': PluginReviewWorkflowsWorkflowStage;
       'plugin::upload.file': PluginUploadFile;

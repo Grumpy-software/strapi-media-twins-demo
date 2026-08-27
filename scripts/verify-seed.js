@@ -1,15 +1,59 @@
 'use strict';
 
 /**
- * Loads Strapi and asks Media Twins to scan the seeded library.
+ * Confirms the playground seed left exact twins, a similar resize, orphans,
+ * and referenced media. Does not require strapi-plugin-media-twins.
  * Stop `npm run develop` first.
  */
 
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { compileStrapi, createStrapi } = require('@strapi/core');
 
-function captionsIn(files, ids) {
-  const wanted = new Set(ids);
-  return files.filter((file) => wanted.has(file.id)).map((file) => file.caption);
+const REQUIRED_CAPTIONS = [
+  'seed:lighthouse',
+  'seed:lighthouse-copy',
+  'seed:lighthouse-small',
+  'seed:harbor',
+  'seed:plaza',
+  'seed:cobblestone',
+  'seed:unused-sunset',
+  'seed:unused-map',
+];
+
+function sha256File(absPath) {
+  return crypto.createHash('sha256').update(fs.readFileSync(absPath)).digest('hex');
+}
+
+function resolveUploadPath(file) {
+  const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
+  const basename = `${file.hash}${file.ext}`;
+  const candidate = path.join(uploadsDir, basename);
+  if (fs.existsSync(candidate)) {
+    return candidate;
+  }
+  throw new Error(`Uploaded file missing on disk: ${basename}`);
+}
+
+function byCaption(files, caption) {
+  return files.find((file) => file.caption === caption);
+}
+
+async function morphFileIds(strapi) {
+  const hasTable = await strapi.db.connection.schema.hasTable('files_related_mph');
+  if (!hasTable) {
+    return new Set();
+  }
+  const rows = await strapi.db.connection('files_related_mph').select('file_id');
+  return new Set(rows.map((row) => Number(row.file_id)));
+}
+
+function bodyMentionsFile(body, file) {
+  const text = JSON.stringify(body || []);
+  return Boolean(
+    (file.hash && text.includes(file.hash)) || (file.url && text.includes(file.url))
+  );
 }
 
 async function main() {
@@ -17,58 +61,111 @@ async function main() {
   const strapi = await createStrapi(appContext).load();
 
   try {
-    const plugin = strapi.plugin('media-twins');
-    if (!plugin) {
-      throw new Error('Plugin media-twins is not loaded');
+    const files = await strapi.db.query('plugin::upload.file').findMany();
+    const captions = files.map((file) => file.caption);
+    const errors = [];
+
+    for (const caption of REQUIRED_CAPTIONS) {
+      if (!captions.includes(caption)) {
+        errors.push(`missing Media Library file with caption ${caption}`);
+      }
     }
 
-    const result = await plugin.service('twins').scan({
-      types: ['exact', 'similar', 'unused'],
-      deep: true,
+    const lighthouse = byCaption(files, 'seed:lighthouse');
+    const lighthouseCopy = byCaption(files, 'seed:lighthouse-copy');
+    const lighthouseSmall = byCaption(files, 'seed:lighthouse-small');
+
+    if (lighthouse && lighthouseCopy) {
+      const a = sha256File(resolveUploadPath(lighthouse));
+      const b = sha256File(resolveUploadPath(lighthouseCopy));
+      if (a !== b) {
+        errors.push('lighthouse.png and lighthouse-copy.png are not byte-identical');
+      }
+      if (lighthouse.id === lighthouseCopy.id) {
+        errors.push('exact twins must be two Media Library files');
+      }
+    }
+
+    if (lighthouse && lighthouseSmall) {
+      const a = sha256File(resolveUploadPath(lighthouse));
+      const b = sha256File(resolveUploadPath(lighthouseSmall));
+      if (a === b) {
+        errors.push('lighthouse-small.png should be a resized variant, not the same bytes');
+      }
+      if (!(lighthouseSmall.width < lighthouse.width && lighthouseSmall.height < lighthouse.height)) {
+        errors.push('lighthouse-small.png should be smaller than lighthouse.png');
+      }
+    }
+
+    const relatedIds = await morphFileIds(strapi);
+    const articles = await strapi.db.query('api::article.article').findMany({
+      populate: { cover: true, gallery: true, body: true },
+    });
+    const places = await strapi.db.query('api::place.place').findMany({
+      populate: { cover: true, gallery: true },
     });
 
-    const files = result.files || [];
-    const exactCaptions = result.exact.flatMap((group) => captionsIn(files, group.fileIds));
-    const similarCaptions = result.similar.flatMap((group) => captionsIn(files, group.fileIds));
-    const unusedCaptions = captionsIn(files, result.unused.fileIds);
+    const article = articles.find((entry) => entry.slug === 'lighthouse-keepers-notes');
+    const notes = articles.find((entry) => entry.slug === 'why-this-library-is-messy');
+    const place = places.find((entry) => entry.slug === 'old-harbor-square');
+    const quiet = places.find((entry) => entry.slug === 'quiet-custom-house');
 
-    console.log(JSON.stringify({
-      plugin: 'media-twins',
-      threshold: result.config.similarityThreshold,
-      stats: result.stats,
-      exactCaptions,
-      similarCaptions,
-      unusedCaptions,
-    }, null, 2));
+    if (!article) errors.push('missing article lighthouse-keepers-notes');
+    if (!notes) errors.push('missing text article why-this-library-is-messy');
+    if (!place) errors.push('missing place old-harbor-square');
+    if (!quiet) errors.push('missing text place quiet-custom-house');
 
-    const errors = [];
-    if (result.config.similarityThreshold !== 10) {
-      errors.push(`expected similarityThreshold 10, got ${result.config.similarityThreshold}`);
+    if (article) {
+      const coverCaption = article.cover?.caption;
+      if (coverCaption !== 'seed:lighthouse') {
+        errors.push(`article cover should be seed:lighthouse, got ${coverCaption}`);
+      }
+      const galleryCaptions = (article.gallery || []).map((file) => file.caption);
+      if (!galleryCaptions.includes('seed:harbor') || !galleryCaptions.includes('seed:cobblestone')) {
+        errors.push(`article gallery missing harbor/cobblestone: ${galleryCaptions.join(', ')}`);
+      }
+      if (lighthouse && !relatedIds.has(Number(lighthouse.id))) {
+        errors.push('lighthouse is not referenced via a media relation');
+      }
+      const harbor = byCaption(files, 'seed:harbor');
+      if (harbor && !bodyMentionsFile(article.body, harbor)) {
+        errors.push('article Blocks body does not mention the harbor image');
+      }
     }
-    if (result.stats.exactGroupCount < 1) {
-      errors.push('expected at least one exact-duplicate group');
+
+    const unusedSunset = byCaption(files, 'seed:unused-sunset');
+    const unusedMap = byCaption(files, 'seed:unused-map');
+    const bodies = articles.map((entry) => JSON.stringify(entry.body || []));
+    for (const orphan of [unusedSunset, unusedMap]) {
+      if (!orphan) continue;
+      if (relatedIds.has(Number(orphan.id))) {
+        errors.push(`${orphan.caption} is still attached to a relation`);
+      }
+      if (bodies.some((body) => bodyMentionsFile(JSON.parse(body), orphan))) {
+        errors.push(`${orphan.caption} is referenced in Blocks`);
+      }
     }
-    if (!exactCaptions.includes('seed:lighthouse') || !exactCaptions.includes('seed:lighthouse-copy')) {
-      errors.push(`exact group missing lighthouse twins: ${exactCaptions.join(', ')}`);
-    }
-    if (result.stats.similarGroupCount < 1) {
-      errors.push('expected at least one similar-image group');
-    }
-    if (!similarCaptions.includes('seed:lighthouse-small')) {
-      errors.push(`similar group missing lighthouse-small: ${similarCaptions.join(', ')}`);
-    }
-    if (!unusedCaptions.includes('seed:unused-sunset') || !unusedCaptions.includes('seed:unused-map')) {
-      errors.push(`orphans missing: ${unusedCaptions.join(', ')}`);
-    }
-    if (unusedCaptions.includes('seed:lighthouse') || unusedCaptions.includes('seed:plaza') || unusedCaptions.includes('seed:harbor')) {
-      errors.push(`used photo marked unused: ${unusedCaptions.join(', ')}`);
-    }
+
+    const summary = {
+      fileCount: files.length,
+      captions,
+      exactTwinSha256:
+        lighthouse && lighthouseCopy
+          ? sha256File(resolveUploadPath(lighthouse))
+          : null,
+      lighthouseSize: lighthouse ? `${lighthouse.width}x${lighthouse.height}` : null,
+      lighthouseSmallSize: lighthouseSmall
+        ? `${lighthouseSmall.width}x${lighthouseSmall.height}`
+        : null,
+      relatedFileIds: [...relatedIds],
+    };
+    console.log(JSON.stringify(summary, null, 2));
 
     if (errors.length) {
-      throw new Error(`Media Twins scan did not match seed expectations:\n- ${errors.join('\n- ')}`);
+      throw new Error(`Seed inventory is incomplete:\n- ${errors.join('\n- ')}`);
     }
 
-    console.log('Media Twins scan matches the seed (exact twins, similar, orphans, used).');
+    console.log('Seed has exact twins, a similar resize, orphans, and referenced media.');
   } finally {
     await strapi.destroy();
   }

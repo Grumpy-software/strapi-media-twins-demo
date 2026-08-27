@@ -1,13 +1,12 @@
 # strapi-media-twins-demo
 
-Strapi 5 TypeScript playground with seed content and photos for [strapi-plugin-media-twins](https://github.com/Grumpy-software/strapi-plugin-media-twins). Clone it, run it locally, then point Dokploy at this repo when you want it online.
+Vanilla **Strapi 5** TypeScript playground with seed content and photos. Use it to try [strapi-plugin-media-twins](https://github.com/Grumpy-software/strapi-plugin-media-twins) after you install that plugin yourself.
 
-This app does **not** ship Cloudflare, GitHub Actions, or a Dokploy config. You deploy; the repo only stays Dokploy-ready (Dockerfile + env list).
+This repo does **not** ship the plugin. No Cloudflare, no GitHub Actions, no Dokploy config. You deploy; the repo only stays Dokploy-ready (Dockerfile + env list).
 
 ## What you get
 
 - Official Strapi 5 (`5.52.x`) on **SQLite** so `npm run develop` needs no extra services
-- **Media Twins** enabled (`similarityThreshold: 10`) — it appears in the admin sidebar after develop/build
 - Two collection types: **Article** (cover, gallery, Blocks body) and **Place** (cover, gallery)
 - Seed photos under `seed/images/` plus `npm run seed`:
   - **Exact twins** — `lighthouse.png` and `lighthouse-copy.png` (same bytes, two Media Library files)
@@ -27,8 +26,6 @@ cp .env.example .env
 npm install
 npm run develop
 ```
-
-`npm install` pulls Media Twins from GitHub (the package is not on npm yet) and builds it. First install can take a few minutes because the plugin repo does not publish a `dist/` folder.
 
 In another terminal, **after the first develop has finished compiling**, stop the server (`Ctrl+C`) and seed:
 
@@ -51,7 +48,38 @@ Optional: set `SEED_ON_BOOTSTRAP=true` in `.env` if you want the same seed to ru
 
 Override with `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` **before** the first seed/bootstrap. The password must include a lowercase letter, an uppercase letter, and a number (Strapi admin rules).
 
-Then: **Media Twins** in the sidebar → **Scan**. Super Admin already has the plugin permissions.
+## Add Media Twins (you do this)
+
+The plugin is a separate package. Install it after clone — do not vendor it into this repo.
+
+If it is on npm:
+
+```bash
+npm install strapi-plugin-media-twins
+```
+
+Until then, install from GitHub:
+
+```bash
+npm install git+https://github.com/Grumpy-software/strapi-plugin-media-twins.git
+```
+
+The GitHub package lists `dist/` in `files` but does not commit `dist`. After a git install, build the plugin (clone the plugin repo, `npm install && npm run build`, or run its build inside `node_modules/strapi-plugin-media-twins` once source is present).
+
+Enable it in `config/plugins.ts`:
+
+```ts
+'media-twins': {
+  enabled: true,
+  config: {
+    similarityThreshold: 10,
+    similarSkipExact: true,
+    deepScanDefault: true,
+  },
+},
+```
+
+Then rebuild the admin (`npm run develop` or `npm run build`). Grant the new permissions under **Settings → Administration panel → Roles** if you are not Super Admin. Open **Media Twins** in the sidebar and click **Scan**.
 
 ## Seed images
 
@@ -61,7 +89,7 @@ PNG fixtures live in `seed/images/`. To regenerate them:
 npm run generate-seed-images
 ```
 
-`npm run seed` uploads those files through Strapi’s **upload API** (the same service the Media Library uses) and then creates Article / Place documents.
+`npm run seed` uploads those files through Strapi’s **upload API** (the same service the Media Library uses) and then creates Article / Place documents. `npm run verify-seed` checks the inventory (twins, similar resize, orphans, referenced files) without needing the plugin.
 
 ## Docker (local check)
 
@@ -96,15 +124,7 @@ You turn on Git auto-deploy. Point Dokploy at this GitHub repo.
 
 Without that volume, every redeploy wipes the database and uploads.
 
-After the first successful deploy, open `/admin`, log in, and confirm **Media Twins** is in the sidebar.
-
-## Plugin install
-
-```json
-"strapi-plugin-media-twins": "github:Grumpy-software/strapi-plugin-media-twins"
-```
-
-Enabled in `config/plugins.ts`. When the package is published to npm you can switch the dependency to the registry version.
+Install Media Twins in the running project (or add it in a local commit you control) the same way as [Add Media Twins](#add-media-twins-you-do-this). This Dockerfile does not bake the plugin in.
 
 ## Scripts
 
@@ -112,7 +132,7 @@ Enabled in `config/plugins.ts`. When the package is published to npm you can swi
 | --- | --- |
 | `npm run develop` | Local Strapi with admin rebuild / watch |
 | `npm run seed` | Create admin (if missing), upload seed photos, create entries |
-| `npm run verify-seed` | Boot Strapi and confirm Media Twins sees twins, similar photos, and orphans |
+| `npm run verify-seed` | Confirm the Media Library has twins, a similar resize, orphans, and used files |
 | `npm run generate-seed-images` | Rewrite PNGs under `seed/images/` |
 | `npm run build` | Production admin + server build |
 | `npm start` | Production server (what Docker/Dokploy run) |

@@ -23,6 +23,8 @@ Requires Node 20–22 and npm.
 git clone https://github.com/Grumpy-software/strapi-media-twins-demo.git
 cd strapi-media-twins-demo
 cp .env.example .env
+# Local only — the example PUBLIC_URL is the Dokploy hostname:
+# PUBLIC_URL=http://localhost:1337
 npm install
 npm run develop
 ```
@@ -103,26 +105,30 @@ SQLite and uploads persist on volumes (`.tmp` and `public/uploads`). A commented
 
 ## Dokploy
 
-You turn on Git auto-deploy. Point Dokploy at this GitHub repo.
+David deploys this himself at **https://strapi.grumpysoftware.com**. Point Dokploy Git auto-deploy at this repo. Do not commit real secrets.
 
 1. **Build** — Dockerfile at the repo root. Image is Node 20, `npm ci && npm run build`, start command `npm start`.
-2. **Port** — `1337` (or set `PORT`).
-3. **Env** — copy every variable from `.env.example` into the Dokploy environment UI. Generate new secrets; do not reuse the placeholders:
-   - `APP_KEYS` (comma-separated, at least two values)
-   - `API_TOKEN_SALT`
-   - `ADMIN_JWT_SECRET`
-   - `TRANSFER_TOKEN_SALT`
-   - `JWT_SECRET`
-   - `ENCRYPTION_KEY`
-   - `ADMIN_EMAIL` / `ADMIN_PASSWORD` (your real admin, not the demo pair)
-   - `DATABASE_CLIENT=sqlite` and `DATABASE_FILENAME=.tmp/data.db` unless you switch to Postgres
+2. **Port** — `1337`.
+3. **Env** — set these in the Dokploy environment UI (same keys as `.env.example`):
+   - `PUBLIC_URL=https://strapi.grumpysoftware.com` (also pass it as a **build** argument/env so the admin panel is compiled against this host)
    - `HOST=0.0.0.0`
-   - Optional `SEED_ON_BOOTSTRAP=true` on the first deploy so the library is not empty
-4. **Persist a volume** on:
-   - `/opt/app/.tmp` (SQLite file)
-   - `/opt/app/public/uploads` (Media Library files)
+   - `PORT=1337`
+   - `IS_PROXIED=true`
+   - `SEED_ON_BOOTSTRAP=true` on the **first** boot so the Media Library is not empty; turn it off later if you want
+   - `DATABASE_CLIENT=sqlite` and `DATABASE_FILENAME=.tmp/data.db` unless you switch to Postgres
+   - `ADMIN_EMAIL` / `ADMIN_PASSWORD` (your real admin, not the demo pair)
+   - Generate new secrets in the Dokploy UI — do not reuse placeholders, do not commit them:
+     - `APP_KEYS` (comma-separated, at least two values)
+     - `API_TOKEN_SALT`
+     - `ADMIN_JWT_SECRET`
+     - `TRANSFER_TOKEN_SALT`
+     - `JWT_SECRET`
+     - `ENCRYPTION_KEY`
+4. **Volumes** (persist or every redeploy wipes data):
+   - `/opt/app/.tmp`
+   - `/opt/app/public/uploads`
 
-Without that volume, every redeploy wipes the database and uploads.
+`config/server.ts` reads `PUBLIC_URL` and sets `proxy.koa` so Strapi trusts `X-Forwarded-*` behind Dokploy TLS.
 
 Install Media Twins in the running project (or add it in a local commit you control) the same way as [Add Media Twins](#add-media-twins-you-do-this). This Dockerfile does not bake the plugin in.
 

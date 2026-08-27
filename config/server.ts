@@ -3,6 +3,11 @@ import type { Core } from '@strapi/strapi';
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Server => ({
   host: env('HOST', '0.0.0.0'),
   port: env.int('PORT', 1337),
+  url: env('PUBLIC_URL', 'https://strapi.grumpysoftware.com'),
+  // Trust X-Forwarded-* so admin cookies and redirects work behind Dokploy TLS.
+  proxy: {
+    koa: env.bool('IS_PROXIED', true),
+  },
   app: {
     keys: env.array('APP_KEYS')!,
   },

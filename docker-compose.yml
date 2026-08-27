@@ -9,6 +9,8 @@ services:
       HOST: 0.0.0.0
       PORT: 1337
       NODE_ENV: production
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:1337}
+      IS_PROXIED: ${IS_PROXIED:-false}
       DATABASE_CLIENT: sqlite
       DATABASE_FILENAME: .tmp/data.db
       # Set to "true" on first start if you want seed content without running `npm run seed`.
